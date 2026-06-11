@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Glassmorphism Calculator</title>
+    <style>
+        /* --- Reset and Core Styles --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 20px;
+        }
+
+        /* --- Calculator Wrapper --- */
+        .calculator {
+            width: 100%;
+            max-width: 360px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            padding: 25px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        /* --- Display Screen --- */
+        .display {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 25px;
+            text-align: right;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            word-wrap: break-word;
+            word-break: break-all;
+        }
+
+        .expression {
+            font-size: 1.1rem;
+            color: rgba(255, 255, 255, 0.6);
+            height: 24px;
+        }
+
+        .current-input {
+            font-size: 2.5rem;
+            color: #ffffff;
+            font-weight: 600;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        /* Hide scrollbars for the display */
+        .current-input::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* --- Buttons Grid --- */
+        .buttons-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        button {
+            border: none;
+            outline: none;
+            padding: 20px;
+            font-size: 1.4rem;
+            font-weight: 600;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Hover states */
+        button:hover {
+            background: rgba(255, 255, 255, 0.25);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        /* Specific Button Group Styling */
+        .btn-clear {
+            background: rgba(231, 76, 60, 0.3);
+            color: #ff7675;
+        }
+        .btn-clear:hover { background: rgba(231, 76, 60, 0.5); }
+
+        .btn-backspace {
+            background: rgba(241, 196, 15, 0.2);
+            color: #ffeaa7;
+        }
+        .btn-backspace:hover { background: rgba(241, 196, 15, 0.4); }
+
+        .btn-operator {
+            background: rgba(52, 152, 219, 0.3);
+            color: #74b9ff;
+        }
+        .btn-operator:hover { background: rgba(52, 152, 219, 0.5); }
+
+        .btn-equal {
+            grid-column: span 2;
+            background: #0984e3;
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(9, 132, 227, 0.4);
+        }
+        .btn-equal:hover {
+            background: #74b9ff;
+            box-shadow: 0 6px 20px rgba(9, 132, 227, 0.6);
+        }
+
+        /* Layout Responsiveness */
+        @media (max-width: 400px) {
+            .calculator { padding: 15px; }
+            button { padding: 15px; font-size: 1.2rem; }
+            .current-input { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <div class="display">
+            <div class="expression" id="expression"></div>
+            <div class="current-input" id="currentInput">0</div>
+        </div>
+
+        <div class="buttons-grid">
+            <button class="btn-clear" onclick="clearAll()">C</button>
+            <button class="btn-backspace" onclick="backspace()">⌫</button>
+            <button class="btn-operator" onclick="appendOperator('/')">÷</button>
+            <button class="btn-operator" onclick="appendOperator('*')">×</button>
+
+            <button onclick="appendNumber('7')">7</button>
+            <button onclick="appendNumber('8')">8</button>
+            <button onclick="appendNumber('9')">9</button>
+            <button class="btn-operator" onclick="appendOperator('-')">−</button>
+
+            <button onclick="appendNumber('4')">4</button>
+            <button onclick="appendNumber('5')">5</button>
+            <button onclick="appendNumber('6')">6</button>
+            <button class="btn-operator" onclick="appendOperator('+')">+</button>
+
+            <button onclick="appendNumber('1')">1</button>
+            <button onclick="appendNumber('2')">2</button>
+            <button onclick="appendNumber('3')">3</button>
+            <button class="btn-equal" onclick="calculate()">=</button>
+
+            <button onclick="appendNumber('0')" style="grid-column: span 2;">0</button>
+            <button onclick="appendDecimal('.')">.</button>
+        </div>
+    </div>
+
+    <script>
+        const expressionDisplay = document.getElementById('expression');
+        const currentInputDisplay = document.getElementById('currentInput');
+
+        let currentInput = '0';
+        let previousInput = '';
+        let operator = '';
+        let shouldResetDisplay = false;
+
+        function updateDisplay() {
+            currentInputDisplay.innerText = currentInput;
+            if (operator) {
+                expressionDisplay.innerText = `${previousInput} ${getOperatorSymbol(operator)}`;
+            } else {
+                expressionDisplay.innerText = '';
+            }
+        }
+
+        function getOperatorSymbol(op) {
+            if (op === '*') return '×';
+            if (op === '/') return '÷';
+            return op;
+        }
+
+        function appendNumber(num) {
+            if (currentInput === '0' || shouldResetDisplay) {
+                currentInput = num;
+                shouldResetDisplay = false;
+            } else {
+                currentInput += num;
+            }
+            updateDisplay();
+        }
+
+        function appendDecimal(dot) {
+            if (shouldResetDisplay) {
+                currentInput = '0';
+                shouldResetDisplay = false;
+            }
+            if (!currentInput.includes(dot)) {
+                currentInput += dot;
+            }
+            updateDisplay();
+        }
+
+        function appendOperator(op) {
+            if (operator && !shouldResetDisplay) {
+                calculate();
+            }
+            previousInput = currentInput;
+            operator = op;
+            shouldResetDisplay = true;
+            updateDisplay();
+        }
+
+        function clearAll() {
+            currentInput = '0';
+            previousInput = '';
+            operator = '';
+            shouldResetDisplay = false;
+            updateDisplay();
+        }
+
+        function backspace() {
+            if (shouldResetDisplay) return;
+            if (currentInput.length > 1) {
+                currentInput = currentInput.slice(0, -1);
+            } else {
+                currentInput = '0';
+            }
+            updateDisplay();
+        }
+
+        function calculate() {
+            if (!operator || shouldResetDisplay) return;
+
+            let result;
+            const prev = parseFloat(previousInput);
+            const current = parseFloat(currentInput);
+
+            if (isNaN(prev) || isNaN(current)) return;
+
+            switch (operator) {
+                case '+': result = prev + current; break;
+                case '-': result = prev - current; break;
+                case '*': result = prev * current; break;
+                case '/': 
+                    if (current === 0) {
+                        result = "Error"; // Prevent division by zero
+                    } else {
+                        result = prev / current;
+                    }
+                    break;
+                default: return;
+            }
+
+            // Round up long decimals cleanly
+            if (typeof result === 'number' && !Number.isInteger(result)) {
+                result = Math.round(result * 100000000) / 100000000;
+            }
+
+            expressionDisplay.innerText = `${previousInput} ${getOperatorSymbol(operator)} ${currentInput} =`;
+            currentInput = String(result);
+            operator = '';
+            previousInput = '';
+            shouldResetDisplay = true;
+            currentInputDisplay.innerText = currentInput;
+        }
+
+        /* --- Bonus: Keyboard Support Mapping --- */
+        document.addEventListener('keydown', (event) => {
+            const key = event.key;
+
+            if (key >= '0' && key <= '9') appendNumber(key);
+            if (key === '.') appendDecimal(key);
+            if (key === '+' || key === '-' || key === '*' || key === '/') appendOperator(key);
+            if (key === 'Enter' || key === '=') {
+                event.preventDefault(); // Stop Enter key unexpected form triggers
+                calculate();
+            }
+            if (key === 'Backspace') backspace();
+            if (key === 'Escape' || key.toLowerCase() === 'c') clearAll();
+        });
+    </script>
+</body>
+</html>
